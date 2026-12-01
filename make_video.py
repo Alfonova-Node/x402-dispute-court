@@ -24,6 +24,28 @@ def font(sz, bold=False):
 
 F_T = font(44, True); F_H = font(34, True); F_B = font(26); F_S = font(21); F_M = font(30, True)
 
+def load_logo(path, target_h):
+    im = Image.open(path).convert("RGBA")
+    r = target_h / im.height
+    return im.resize((int(im.width * r), target_h), Image.LANCZOS)
+
+LOGO_TIC = load_logo("/root/ic-demo/assets/tic.png", 44)
+LOGO_GL = load_logo("/root/ic-demo/assets/genlayer.png", 34)
+LOGO_X = load_logo("/root/ic-demo/assets/x402_white.png", 34)
+
+def logo_bar(img):
+    d = ImageDraw.Draw(img)
+    gap = 70
+    logos = [LOGO_TIC, LOGO_GL, LOGO_X]
+    total = sum(l.width for l in logos) + gap * 2
+    x = (W - total) // 2
+    y = 596
+    for l in logos:
+        img.paste(l, (x, y + (44 - l.height) // 2), l)
+        x += l.width + gap
+    d.line([(60, 588), (W - 60, 588)], fill=(40, 50, 70), width=1)
+    return img
+
 def base(title, step=None, total=6):
     img = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(img)
@@ -39,7 +61,7 @@ def base(title, step=None, total=6):
         for i, lb in enumerate(labels):
             x = 40 + i * 200
             d.text((x, 682), lb, font=font(16), fill=GRN if i < step else DIM)
-    return img
+    return logo_bar(img)
 
 def mono(img, lines, x=40, y=190, c=FG, fnt=None):
     d = ImageDraw.Draw(img)
@@ -193,9 +215,20 @@ mono(img, [
 SCENES += [img] * 45
 
 n = 0
-for s in SCENES:
-    s.save(f"{FR}/f{n:04d}.png")
-    n += 1
+per_scene = 45
+scenes = [SCENES[i * per_scene:(i + 1) * per_scene] for i in range(len(SCENES) // per_scene)]
+for sc in scenes:
+    for j, s in enumerate(sc):
+        if j < 8:  # slide-up motion
+            k = 8 - j
+            bg = Image.new("RGB", (W, H), BG)
+            bg.paste(s, (0, k * 6))
+            # header tetap
+            bg.paste(s.crop((0, 0, W, 86)), (0, 0))
+            bg.save(f"{FR}/f{n:04d}.png")
+        else:
+            s.save(f"{FR}/f{n:04d}.png")
+        n += 1
 print("frames:", n)
 subprocess.run(["/root/.hermes/tools/ffmpeg-9.0.1-linux-x64/bin/ffmpeg", "-y", "-framerate", str(FPS),
                 "-i", f"{FR}/f%04d.png", "-c:v", "libx264", "-pix_fmt", "yuv420p",
